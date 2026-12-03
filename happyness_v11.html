@@ -2758,7 +2758,7 @@ function dayEventTextColor(type){
 var selDr=null,selDay=null,curWeekStart=null,editId=null;
 
 var HOLS=['2026-04-04','2026-04-05','2026-05-01','2026-06-19','2026-07-01'];
-var EXTRA_TYPES=['雙職務支援','櫃台學習','門診學習','行政診','教育訓練','局部加班','流動','櫃台流動','其他'];
+var EXTRA_TYPES=['雙職務支援','櫃台學習','門診學習','行政診','場控','教育訓練','局部加班','流動','櫃台流動','其他'];
 
 /* ── 教育訓練 ──────────────────────────────────────────────
    診所有教育訓練時，助理會提早來（例：下午三點來上教育訓練，接著上晚診）。
@@ -2797,6 +2797,24 @@ var POT_NOTE='局部加班不算診次、也不算獎勵診次。當天總時數
 function isPotRole(role){return typeof role==='string'&&role.indexOf(POT_TYPE)===0;}
 // 不算診次的崗位（教育訓練、局部加班）
 function isNoCountRole(role){return isEduRole(role)||isPotRole(role);}
+
+/* ── 場控（2026-12-03 使用者）──────────────────────────────────
+   新的工作內容：type 字串存「場控」，排在那一診。算診次（跟行政診一樣）。
+   乾股紅利特殊加給 1 分（統計頁 calcBonusForMonth；同一診另有更高分的工作時取較高的，不疊加）。
+   格子圖示：時鐘。36 打卡統計標成「控」（lib/schedule.mjs describeRole），38 薪資 schedule-hints 同樣 1 分，改這裡要一起改。 */
+var CTL_TYPE='場控';
+var CTL_BG='#e0f2f7';
+var CTL_COLOR='#0e7490';
+var CTL_PTS=1;
+var CTL_NOTE='場控：算診次；乾股紅利特殊加給 1 分（同一診另有更高分的工作時取較高的）。';
+function isCtlRole(role){return role===CTL_TYPE;}
+// 時鐘圖示；h 是高度數字、unit 是單位（px／pt）
+function ctlSymHTML(h,unit){
+  h=h||16;unit=unit||'px';
+  return '<svg viewBox="0 0 12 12" style="display:inline-block;vertical-align:middle;width:'+h+unit+';height:'+h+unit+';flex-shrink:0;" aria-label="場控">'
+    +'<circle cx="6" cy="6" r="5.1" fill="#fff" stroke="'+CTL_COLOR+'" stroke-width="1.5"/>'
+    +'<path d="M6,2.8 V6 L8.4,7.5" fill="none" stroke="'+CTL_COLOR+'" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+}
 function parsePot(role){
   var mm=(typeof role==='string')?role.match(POT_RE):null;
   return mm?{work:mm[1],from:mm[2],to:mm[3]}:null;
@@ -2942,6 +2960,7 @@ function dualLabel(role){
 }
 // 額外崗位在清單/列上的顯示名（雙職務要翻譯，其他照原樣）
 function exDisplayLabel(type){
+  if(isCtlRole(type))return '場控（特殊加給 1 分）';
   if(isEduRole(type))return type+'（不算診次・到班時間可能不同）';
   if(isPotRole(type))return potLabel(type)+'（不算診次）';
   return parseDual(type)?('雙職務 '+dualLabel(type)):type;
@@ -3260,6 +3279,7 @@ function sickShortText(rec){
   if(role==='flow1'||role==='flow2')return '○';
   if(role==='cflow'||role==='櫃台流動')return '△○';
   if(parseDual(role))return '雙';
+  if(isCtlRole(role))return '控';
   if(isEduRole(role))return '教';
   if(isPotRole(role))return '加';
   if(role.indexOf('學習')>=0)return '學';
@@ -3539,6 +3559,7 @@ function renderMoLegend(){
     {sym:'',htmlSym:'<b style="color:#1a5fa0;">X</b><span style="color:#c44;">△</span>',bg:'#e8f4ff',color:'#1a5fa0',label:'櫃台學習（X=指導者）'},
     {sym:'',htmlSym:'<b style="color:#1a5fa0;">X</b><span style="color:#0a6;">○</span>',bg:'#e8f4ff',color:'#1a5fa0',label:'門診學習（X=指導者）'},
     {sym:'行',bg:'#eaeaff',color:'#44c',label:'行政診'},
+    {sym:'',htmlSym:ctlSymHTML(16),bg:CTL_BG,color:CTL_COLOR,label:'場控（算診次，特殊加給 1 分）'},
     {sym:'',htmlSym:eduSymHTML(16),bg:EDU_BG,color:EDU_COLOR,label:'教育訓練（不算診次，到班時間可能不同）'},
     {sym:'',htmlSym:eduSymHTML(16)+'<b style="color:#444;">顏</b>',bg:EDU_BG,color:EDU_COLOR,label:'局部加班（半圓＋工作：姓氏／△／○；不算診次）'},
     {sym:'',bg:'#ececec',color:'#aaa',label:'休診'},
@@ -3857,6 +3878,10 @@ function renderWeekGrid(){
             +'<span style="font-size:9px;color:#555;">'+escHtml(dualLabel(ex.type))+'</span>'
             +dualCellHTML(ex.type,'font-size:10px;','font-size:9px;')
             +(exAst?mkBadge(exAst):'');
+        } else if(isCtlRole(ex.type)){
+          labelHtml='<span title="'+escHtml(CTL_NOTE)+'" style="display:inline-flex;align-items:center;gap:2px;">'+ctlSymHTML(14)
+            +'<span style="color:'+CTL_COLOR+';font-weight:700;">場控</span></span>'
+            +(exAst?mkBadge(exAst):'');
         } else if(isPotRole(ex.type)){
           labelHtml='<span title="'+escHtml(POT_NOTE)+'" style="display:inline-flex;align-items:center;gap:2px;">'+potCellHTML(ex.type,14,'px','font-size:11px;','font-size:10px;')
             +'<span style="color:'+EDU_COLOR+';font-weight:700;font-size:10px;">'+escHtml(potLabel(ex.type))+'</span></span>'
@@ -4013,6 +4038,8 @@ function renderMoGrid(){
       v='<span style="font-size:13px;font-weight:700;color:#c44;line-height:1;">△</span><span style="font-size:12px;font-weight:700;color:#0a6;line-height:1;">○</span>';bg='#fff0e8';
     } else if(parseDual(role)){
       v=dualCellHTML(role,'font-size:11px;','font-size:10px;');bg=DUAL_BG;
+    } else if(isCtlRole(role)){
+      v=ctlSymHTML(17);bg=CTL_BG;
     } else if(isPotRole(role)){
       v=potCellHTML(role,17,'px','font-size:13px;','font-size:12px;');bg=EDU_BG;
     } else if(isEduRole(role)){
@@ -4227,6 +4254,7 @@ function buildMoGridHTML(){
       // 雙職務：姓氏+符號 橫排（寬度與「顏2」相當，列印不會被裁切）
       v=dualCellHTML(role,'font-size:'+(fpt*0.95)+'pt;','font-size:'+(fpt*0.85)+'pt;');bg=DUAL_BG;
     }
+    else if(isCtlRole(role)){v=ctlSymHTML(fpt*1.4,'pt');bg=CTL_BG;}
     else if(isPotRole(role)){v=potCellHTML(role,fpt*1.3,'pt','font-size:'+(fpt*0.85)+'pt;','font-size:'+(fpt*0.8)+'pt;');bg=EDU_BG;}
     else if(isEduRole(role)){v=eduSymHTML(fpt*1.5,'pt');bg=EDU_BG;}
     else{
@@ -4516,13 +4544,14 @@ function buildMoGridHTML(){
     {htmlSym:'<b style="color:#1a5fa0;">X</b><span style="color:#c44;">△</span>',bg:'#e8f4ff',c:'#1a5fa0',lb:'櫃台學習'},
     {htmlSym:'<b style="color:#1a5fa0;">X</b><span style="color:#0a6;">○</span>',bg:'#e8f4ff',c:'#1a5fa0',lb:'門診學習'},
     {sym:'行',bg:'#eaeaff',c:'#44c',lb:'行政診'},
+    {htmlSym:ctlSymHTML(9,'pt'),bg:CTL_BG,c:CTL_COLOR,lb:'場控'},
     {htmlSym:eduSymHTML(9,'pt'),bg:EDU_BG,c:EDU_COLOR,lb:'教育訓練（不算診次）'},
     {htmlSym:eduSymHTML(9,'pt')+'<b style="color:#444;">顏</b>',bg:EDU_BG,c:EDU_COLOR,lb:'局部加班（不算診次）'},
     {leave:true,lb:'不可上班'},
     {htmlSym:Object.keys(LEAVE_TYPES).map(function(t){return '<span style="color:'+LEAVE_TYPES[t].c+';">'+t+'</span>';}).join(''),bg:'#f6f1f3',c:'#555',lb:'請假（病／事／公／其）'},
     {sym:'',bg:'#ececec',c:'#aaa',lb:'休診'},
   ];
-  html+='<div style="margin-top:'+GAP+'mm;height:'+LEG_H+'mm;display:flex;align-items:center;justify-content:center;gap:6pt;font-size:5.5pt;color:#555;">';
+  html+='<div style="margin-top:'+GAP+'mm;height:'+LEG_H+'mm;display:flex;align-items:center;justify-content:center;gap:4pt;font-size:5.5pt;color:#555;white-space:nowrap;">';
   html+='<span style="font-weight:700;color:#888;">圖例：</span>';
   legItems.forEach(function(it,idx){
     html+='<span style="display:inline-flex;align-items:center;gap:1.5pt;">';
@@ -4537,7 +4566,7 @@ function buildMoGridHTML(){
       var minW=it.htmlSym?'min-width:13pt':'min-width:10pt';
       html+='<span style="display:inline-block;white-space:nowrap;'+minW+';height:10pt;border:0.3pt solid #bbb;border-radius:1.5pt;background:'+it.bg+';text-align:center;line-height:10pt;font-size:5pt;font-weight:700;color:'+it.c+';padding:0 1pt;">'+content+'</span>';
     }
-    html+='<span>'+it.lb+'</span></span>';
+    html+='<span style="white-space:nowrap;">'+it.lb+'</span></span>';
     if(idx<legItems.length-1)html+='<span style="color:#ccc;">|</span>';
   });
   html+='</div>';
@@ -5027,7 +5056,8 @@ function _dgGetCellInfo(aid,d,m,si){
           :'<span style="font-size:13px;font-weight:700;color:#0a6;line-height:1;">○</span>';
         v='<b>'+mab+'</b>'+sym;
         bg='#e8f4ff';
-      } else if(isPotRole(role)){v=potCellHTML(role,20,'px','font-size:15px;','font-size:14px;');bg=EDU_BG;}
+      } else if(isCtlRole(role)){v=ctlSymHTML(20);bg=CTL_BG;}
+      else if(isPotRole(role)){v=potCellHTML(role,20,'px','font-size:15px;','font-size:14px;');bg=EDU_BG;}
       else if(isEduRole(role)){v=eduSymHTML(20);bg=EDU_BG;}
       else if(role.indexOf('行政')>=0){v='行';bg='#eaeaff';}
       else{v='<span style="font-size:15px;font-weight:700;color:#0a6;line-height:1;">○</span>';bg='#eafaea';}
@@ -5174,6 +5204,8 @@ function _dgRenderPopover(aid,si,m){
     html+='<div class="dg-pop-opt" onclick="event.stopPropagation();dgAddExtraAndAssign(\''+aid+'\','+si+',\''+t+'\')"'
       +' style="background:#eaeaff;color:#44c;"><span class="dg-pop-opt-label">＋ '+t+'</span></div>';
   });
+  html+='<div class="dg-pop-opt" onclick="event.stopPropagation();dgAddExtraAndAssign(\''+aid+'\','+si+',CTL_TYPE)"'
+    +' title="'+escHtml(CTL_NOTE)+'" style="background:'+CTL_BG+';color:'+CTL_COLOR+';"><span class="dg-pop-opt-label" style="display:inline-flex;align-items:center;gap:4px;">＋ '+ctlSymHTML(15)+' 場控（特殊加給 1 分）</span></div>';
   html+='<div class="dg-pop-opt" onclick="event.stopPropagation();dgAddExtraAndAssign(\''+aid+'\','+si+',EDU_TYPE)"'
     +' title="'+escHtml(EDU_NOTE)+'" style="background:'+EDU_BG+';color:'+EDU_COLOR+';"><span class="dg-pop-opt-label" style="display:inline-flex;align-items:center;gap:4px;">＋ '+eduSymHTML(15)+' 教育訓練（不算診次）</span></div>';
   html+='<div class="dg-pop-opt" onclick="event.stopPropagation();showPotForm(selDay,getM(),'+si+',\''+aid+'\',\'dg\')"'
@@ -5610,6 +5642,7 @@ function _accStat(acc,d,m){
       if(isHolBan(d,m))s.hol++;
       if(k.endsWith('-g-counter'))s.counter++;
       if(ex&&ex.type==='行政診')s.admin++;
+      if(ex&&isCtlRole(ex.type))s.ctl=(s.ctl||0)+1;
     });
   });
   Object.keys(daySi).forEach(function(aid){
@@ -5637,6 +5670,7 @@ function _renderStatsCards(acc,targetEl,scope){
     html+='<div class="asc-row"><span>假日班</span><span class="asc-v">'+s.hol+'</span></div>';
     html+='<div class="asc-row"><span>櫃台</span><span class="asc-v">'+s.counter+'</span></div>';
     if(s.admin)html+='<div class="asc-row"><span>行政診</span><span class="asc-v">'+s.admin+'</span></div>';
+    if(s.ctl)html+='<div class="asc-row" title="'+escHtml(CTL_NOTE)+'"><span style="color:'+CTL_COLOR+';">場控</span><span class="asc-v" style="color:'+CTL_COLOR+';">'+s.ctl+'</span></div>';
     if(s.edu)html+='<div class="asc-row" title="'+escHtml(EDU_NOTE)+'"><span style="color:'+EDU_COLOR+';">教育訓練</span><span class="asc-v" style="color:'+EDU_COLOR+';">'+s.edu+'</span></div>';
     if(s.pot){html+='<div class="asc-row" title="'+escHtml(POT_NOTE)+'"><span style="color:'+EDU_COLOR+';">局部加班</span><span class="asc-v" style="color:'+EDU_COLOR+';">'+s.pot+' 次</span></div>';
       html+='<div class="asc-row" style="font-size:9px;"><span style="color:'+EDU_COLOR+';">一般／超時</span><span class="asc-v" style="color:'+EDU_COLOR+';">'+(Math.round((s.potNormal||0)/60*100)/100)+'／'+(Math.round((s.potOt||0)/60*100)/100)+'h</span></div>';}
@@ -5715,12 +5749,14 @@ function calcBonusForMonth(m){
       var adrs=activeDrs(d,m,si);
       var hasLi=adrs.some(function(dr){return dr.id==='li';});
       // 每人這一診的工作：[{did, role}]；雙職務一格拆成兩個工作
-      var jobs={};
+      var jobs={},ctl={};
       getAllSlotKeys(d,m,si).forEach(function(k){
         var aid=getAsgn(k);if(!aid||!totals.hasOwnProperty(aid))return;
         if(!jobs[aid])jobs[aid]=[];
         if(k.indexOf('ex')===0){
-          var mt=/^雙職務（(.+)）$/.exec(String(getRoleFromKey(k,d,m,si)||''));
+          var exRole=String(getRoleFromKey(k,d,m,si)||'');
+          if(isCtlRole(exRole)){ctl[aid]=1;return;}   // 場控：特殊加給 1 分（下面跟其他工作取較高的）
+          var mt=/^雙職務（(.+)）$/.exec(exRole);
           if(mt)mt[1].split('+').forEach(function(p){jobs[aid].push({did:p,role:'dual'});});
           return;   // 其他額外格（行政診、流動、學習…）不算特殊加給
         }
@@ -5728,12 +5764,12 @@ function calcBonusForMonth(m){
         jobs[aid].push({did:parts[4],role:parts.slice(5).join('-')});
       });
       Object.keys(jobs).forEach(function(aid){
-        var js=jobs[aid];if(!js.length)return;
+        var js=jobs[aid];if(!js.length&&!ctl[aid])return;
         var yen2=BONUS_FACE_ID_PRIMARY.indexOf(aid)>=0?1:0.5;
         var pts=0,reason='';
         if(js.length>=2){
           if(js.some(function(j){return j.did==='yan';})){pts=yen2;reason='同診兩個工作（含顏醫師）＝顏2';}
-        }else{
+        }else if(js.length===1){
           var j=js[0];
           if(j.did==='yan'&&j.role==='sub'){pts=yen2;reason=yen2===1?'顏2 (H/J/I/S)':'顏2 (其他)';}
           else if(BONUS_TABLE_1105[j.did+'-'+j.role]){pts=BONUS_TABLE_1105[j.did+'-'+j.role][0];reason=BONUS_TABLE_1105[j.did+'-'+j.role][1];}
@@ -5743,6 +5779,7 @@ function calcBonusForMonth(m){
             else if(adrs.length>=3){pts=1;reason='櫃台（醫師≥3位）';}
           }
         }
+        if(ctl[aid]&&pts<CTL_PTS){pts=CTL_PTS;reason='場控';}
         if(pts>0){totals[aid]+=pts;details[aid].push({d:d,si:si,siLbl:SNS[si],reason:reason,pts:pts});}
       });
     });
@@ -5959,6 +5996,7 @@ function renderPage5(){
   html+='<th>假日</th>';
   html+='<th>櫃台</th>';
   html+='<th>行政診</th>';
+  html+='<th title="'+escHtml(CTL_NOTE)+'">場控</th>';
   html+='<th title="'+escHtml(EDU_NOTE)+'">教育訓練</th>';
   html+='<th title="'+escHtml(POT_NOTE)+'">局部加班<br><span style="font-weight:400;font-size:9px;">一般／超時</span></th>';
   html+='<th title="'+escHtml(HEALTH_NOTE)+'">整天班<br><span style="font-weight:400;font-size:9px;">正職上限 '+HEALTH_FULL_MAX+' 天</span></th>';
@@ -5989,6 +6027,7 @@ function renderPage5(){
     html+='<td>'+s.hol+'</td>';
     html+='<td>'+s.counter+'</td>';
     html+='<td>'+(s.admin||'—')+'</td>';
+    html+='<td style="color:'+CTL_COLOR+';">'+(s.ctl||'—')+'</td>';
     html+='<td style="color:'+EDU_COLOR+';">'+(s.edu||'—')+'</td>';
     html+='<td style="color:'+EDU_COLOR+';">'+(s.pot?s.pot+' 次<br><span style="font-size:9px;">'+potHrs(s.potNormal||0)+'／'+potHrs(s.potOt||0)+'</span>':'—')+'</td>';
     var fOver=a.ft&&(s.full||0)>HEALTH_FULL_MAX;
@@ -6375,6 +6414,7 @@ function renderPage5(){
   html+='• <span class="p5-r-key">+1 分</span> 顏 2 輔助（限 Hadassa / Josey / Ivy / Sharon）<br>';
   html+='• <span class="p5-r-key">+0.5 分</span> 顏 2 輔助（其他助理）<br>';
   html+='• <span class="p5-r-key">+0.5 分</span> 李 2 輔助跟診<br>• <span class="p5-r-key">+1 分</span> 林 △ 輔助跟診<br>';
+  html+='• <span class="p5-r-key">+1 分</span> 場控（同一診另有更高分的工作時取較高的）<br>';
   html+='• <span class="p5-r-key">+1 分</span> 櫃台：當診醫師 ≥ 3 位 或 當診有李醫師（矯正時）<br>';
   html+='&nbsp;&nbsp;&nbsp;<span style="color:#888;">注：櫃台流動（cflow）不算櫃台分數</span><br>';
   html+='• <span class="p5-r-key">0 分</span> 其他崗位（流動、行政、學習、第二櫃台、櫃台流動 等）；教育訓練、局部加班不算診次也不加分<br>';
@@ -6558,6 +6598,7 @@ function lcxJobHTML(k,role){
     if(r==='cflow')return '<span style="color:#c44;">△</span><span style="color:#0a6;">○</span>';
     return escHtml(r);
   }
+  if(isCtlRole(role))return ctlSymHTML(11)+'<span style="color:'+CTL_COLOR+';">控</span>';
   if(isPotRole(role))return potCellHTML(role,11,'px','font-size:11px;','font-size:10px;');
   if(isEduRole(role))return eduSymHTML(11)+'<span style="color:'+EDU_COLOR+';">訓</span>';
   if(parseDual(role))return '<span style="color:#7c3aed;">雙</span>'+dualCellHTML(role,'font-size:10px;','font-size:10px;');
@@ -6648,12 +6689,13 @@ function showAstViewPanel(id){
 
 // 一位助理一張卡：上面名字＋本月統計＋按鈕，左邊基本資料，右邊當月排班與不可上班
 function _astMonthStat(id,m){
-  var days=getDays(m),s={total:0,eve:0,hol:0,counter:0,edu:0,pot:0};
+  var days=getDays(m),s={total:0,eve:0,hol:0,counter:0,edu:0,pot:0,ctl:0};
   for(var d=1;d<=days;d++){[0,1,2].forEach(function(si){getAllSlotKeys(d,m,si).forEach(function(k){
     if(getAsgn(k)!==id)return;
     var role=getRoleFromKey(k,d,m,si);
     if(isEduRole(role)){s.edu++;return;}
     if(isPotRole(role)){s.pot++;return;}
+    if(isCtlRole(role))s.ctl++;
     s.total++;if(si===2&&!isHolBan(d,m))s.eve++;if(isHolBan(d,m))s.hol++;if(k.endsWith('-g-counter'))s.counter++;
   });});}
   return s;
@@ -6679,6 +6721,7 @@ function startEdit(id){
   html+='<span class="astcard-stat">假日 <b>'+st.hol+'</b></span>';
   html+='<span class="astcard-stat">櫃台 <b>'+st.counter+'</b></span>';
   if(st.edu)html+='<span class="astcard-stat" style="color:'+EDU_COLOR+';">教育訓練 <b style="color:'+EDU_COLOR+';">'+st.edu+'</b></span>';
+  if(st.ctl)html+='<span class="astcard-stat" style="color:'+CTL_COLOR+';">場控 <b style="color:'+CTL_COLOR+';">'+st.ctl+'</b></span>';
   if(st.pot)html+='<span class="astcard-stat" style="color:'+EDU_COLOR+';">局部加班 <b style="color:'+EDU_COLOR+';">'+st.pot+'</b></span>';
   html+='</div>';
   html+='<div class="astcard-btns">';
@@ -7058,6 +7101,7 @@ function roleDisplayLabel(role){
     'flow2':'第二流動','g-flow2':'第二流動',
     'cflow':'櫃台流動','g-cflow':'櫃台流動'
   };
+  if(isCtlRole(role))return '場控（特殊加給 1 分）';
   if(isEduRole(role))return role+'（到班時間依通知，不算診次）';
   if(isPotRole(role)){var pp=parsePot(role);return pp?POT_TYPE+'（'+potWorkName(pp.work)+'，不算診次）':role;}
   return map[role]||role;
