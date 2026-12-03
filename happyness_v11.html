@@ -5355,10 +5355,12 @@ function dgAssignClear(aid,si){
 
 // 在助理排班頁的某時段點「+ 新增看診醫師」：彈出醫師下拉
 function showAddDrAssign(d,m,si,btn){
+  // 下拉選單放在這一格裡面：點選單時點擊會傳回這一格，不能再重畫，否則選單一打開就被換掉（閃退）
+  if(btn.querySelector('select'))return;
   var adrs=activeDrs(d,m,si);
   var notIn=drs.filter(function(dr){return isPersonActive(dr)&&!adrs.some(function(x){return x.id===dr.id;});});
   if(notIn.length===0){btn.innerHTML='<span style="color:#aaa;">無可加入醫師</span>';return;}
-  var html='<select onchange="addDrToSession('+d+','+m+','+si+',this.value)" style="font-size:11px;width:100%;">';
+  var html='<select onclick="event.stopPropagation()" onchange="addDrToSession('+d+','+m+','+si+',this.value)" style="font-size:11px;width:100%;">';
   html+='<option value="">選醫師</option>';
   notIn.forEach(function(dr){
     html+='<option value="'+dr.id+'">'+dr.name+'</option>';
