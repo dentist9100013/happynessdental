@@ -2808,6 +2808,12 @@ var CTL_COLOR='#0e7490';
 var CTL_PTS=1;
 var CTL_NOTE='場控：算診次，也算流動人力（當診有場控就不算少流動，場控本人也不領少流動）；乾股紅利特殊加給 1 分（同一診另有更高分的工作時取較高的，不疊加）。';
 function isCtlRole(role){return role===CTL_TYPE;}
+
+/* ── 教帶共帶（2026-12-04 使用者）────────────────────────────
+   學習崗位「門診學習（Yuki帶）」一位老師；「門診學習（Yuki+GiGi帶）」兩位老師共帶同一位新人，
+   教帶紅利每人每診 0.5（38 薪資 schedule-hints／calc、36 learnersOf、04/統計報表 stats_core 同一套）。新人照樣只算 1 診。 */
+function learnMentors(s){return String(s||'').split('+').map(function(x){return x.trim();}).filter(Boolean);}
+function learnMentorAb(s){var ms=learnMentors(s);return ms.length?ms.map(function(n){var a=asts.find(function(x){return x.nick===n;});return a?a.ab:'?';}).join(''):'?';}
 // 時鐘圖示；h 是高度數字、unit 是單位（px／pt）
 function ctlSymHTML(h,unit){
   h=h||16;unit=unit||'px';
@@ -3869,8 +3875,8 @@ function renderWeekGrid(){
         var qMatch=ex.type.match(/^(其他|櫃台學習|門診學習)（(.+)帶）$/);
         if(qMatch){
           var prefix=qMatch[1]==='其他'?'帶教':qMatch[1].replace('學習','學');
-          var mentorAst=asts.find(function(a){return a.nick===qMatch[2];});
-          var mentorBadge=mentorAst?mkBadge(mentorAst):'<span style="font-size:9px;">'+qMatch[2]+'</span>';
+          var mentorBadge=learnMentors(qMatch[2]).map(function(n){var ma=asts.find(function(a){return a.nick===n;});return ma?mkBadge(ma):'<span style="font-size:9px;">'+escHtml(n)+'</span>';}).join('+');
+          if(learnMentors(qMatch[2]).length>1)prefix+='<span style="font-size:9px;color:#1a5fa0;">共帶</span>';
           var traineeBadge=exAst?mkBadge(exAst):'';
           labelHtml='<span style="font-size:11px;">'+prefix+'</span><span style="font-size:9px;margin:0 1px;">'+mentorBadge+'→'+traineeBadge+'</span>';
         } else if(parseDual(ex.type)){
@@ -4050,13 +4056,14 @@ function renderMoGrid(){
       // 學習類型「櫃台學習（XX帶）」「門診學習（XX帶）」：英文+符號（櫃台學習=△、門診學習=○）
       var learnMatch=role.match(/^(櫃台學習|門診學習)（(.+)帶）$/);
       if(learnMatch){
-        var mentor=astNickMap[learnMatch[2]];
-        var mab=mentor?mentor.ab:'?';
+        var mab=learnMentorAb(learnMatch[2]);
         var sym=learnMatch[1]==='櫃台學習'
           ?'<span style="font-size:11px;font-weight:700;color:#c44;line-height:1;">△</span>'
           :'<span style="font-size:10px;font-weight:700;color:#0a6;line-height:1;">○</span>';
         // 用 inline-flex 緊密排列、letter-spacing 收緊，避免水平溢出 22px
-        v='<span style="display:inline-flex;align-items:center;gap:0;line-height:1;letter-spacing:-0.5px;"><b style="font-size:10px;">'+mab+'</b>'+sym+'</span>';
+        // 兩位老師共帶（例 GZ○）：字縮小、間距收緊，格子 22px 放得下
+        if(mab.length>1)sym=sym.replace(/font-size:1[01]px/,'font-size:8px');
+        v='<span style="display:inline-flex;align-items:center;gap:0;line-height:1;letter-spacing:'+(mab.length>1?'-1px':'-0.5px')+';"><b style="font-size:'+(mab.length>1?7.5:10)+'px;">'+mab+'</b>'+sym+'</span>';
         bg='#e8f4ff'; // 學習用淡藍底
       } else if(role.indexOf('行政')>=0){v='行';bg='#eaeaff';}
       else if(role.indexOf('流動')>=0||role.indexOf('學習')>=0){v='<span style="font-size:13px;font-weight:700;color:#0a6;line-height:1;">○</span>';bg='#eafaea';}
@@ -4262,13 +4269,12 @@ function buildMoGridHTML(){
       // 學習類型：上下兩行（X 在上、△/○ 在下）— 列印格子窄，避免被切到
       var learnMatch=role.match(/^(櫃台學習|門診學習)（(.+)帶）$/);
       if(learnMatch){
-        var mentorAst=asts.find(function(a){return a.nick===learnMatch[2];});
-        var mab=mentorAst?mentorAst.ab:'?';
+        var mab=learnMentorAb(learnMatch[2]);
         var symPart=learnMatch[1]==='櫃台學習'
           ?'<span style="font-size:'+(fpt*0.95)+'pt;font-weight:700;color:#c44;line-height:0.9;">△</span>'
           :'<span style="font-size:'+(fpt*0.85)+'pt;font-weight:700;color:#0a6;line-height:0.9;">○</span>';
         v='<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:0.95;">'
-          +'<b style="font-size:'+(fpt*0.85)+'pt;color:#1a5fa0;">'+mab+'</b>'
+          +'<b style="font-size:'+(fpt*(mab.length>1?0.7:0.85))+'pt;color:#1a5fa0;">'+mab+'</b>'
           +symPart
           +'</div>';
         bg='#e8f4ff';
@@ -5050,12 +5056,11 @@ function _dgGetCellInfo(aid,d,m,si){
     } else {
       var learnMatch=role.match(/^(櫃台學習|門診學習)（(.+)帶）$/);
       if(learnMatch){
-        var mentorAst=asts.find(function(a){return a.nick===learnMatch[2];});
-        var mab=mentorAst?mentorAst.ab:'?';
+        var mab=learnMentorAb(learnMatch[2]);
         var sym=learnMatch[1]==='櫃台學習'
           ?'<span style="font-size:14px;font-weight:700;color:#c44;line-height:1;">△</span>'
           :'<span style="font-size:13px;font-weight:700;color:#0a6;line-height:1;">○</span>';
-        v='<b>'+mab+'</b>'+sym;
+        v='<b'+(mab.length>1?' style="font-size:12px;"':'')+'>'+mab+'</b>'+sym;
         bg='#e8f4ff';
       } else if(isCtlRole(role)){v=ctlSymHTML(20);bg=CTL_BG;}
       else if(isPotRole(role)){v=potCellHTML(role,20,'px','font-size:15px;','font-size:14px;');bg=EDU_BG;}
@@ -5125,7 +5130,7 @@ function _dgRenderPopover(aid,si,m){
   var d=selDay;
   // 學習類型第二階段：選指導老師
   if(dayGridPopState&&dayGridPopState.learnPick){
-    return _dgRenderMentorPicker(aid,si,m,dayGridPopState.learnPick);
+    return _dgRenderMentorPicker(aid,si,m,dayGridPopState.learnPick,dayGridPopState.learnFirst||'');
   }
   // 雙職務支援第二階段：選兩個職務
   if(dayGridPopState&&dayGridPopState.dualPick){
@@ -5319,7 +5324,7 @@ function _dgRenderDualPicker(aid,si,m,dualA){
   return html;
 }
 // popover 第二階段：選擇指導老師
-function _dgRenderMentorPicker(aid,si,m,learnType){
+function _dgRenderMentorPicker(aid,si,m,learnType,first){
   var d=selDay;
   var ast=asts.find(function(a){return a.id===aid;});
   if(!ast)return '';
@@ -5328,15 +5333,18 @@ function _dgRenderMentorPicker(aid,si,m,learnType){
   getAllSlotKeys(d,m,si).forEach(function(k){
     var ma=getAsgn(k);if(ma&&ma!==aid)mentorAids[ma]=true;
   });
-  var mentors=asts.filter(function(a){return mentorAids[a.id]&&isPersonActive(a);});
+  var mentors=asts.filter(function(a){return mentorAids[a.id]&&isPersonActive(a)&&a.nick!==first;});
   var html='<div class="dg-popover dg-popover-floating">'
-    +'<div class="dg-pop-title">'+escHtml(learnType)+' — '+escHtml(ast.nick)+' 的指導老師：</div>'
+    +'<div class="dg-pop-title">'+escHtml(learnType)+' — '+escHtml(ast.nick)+(first?' 的第二位指導老師（共帶：兩位各算 0.5 診教帶）：':' 的指導老師：')+'</div>'
     +'<div class="dg-pop-list">';
+  // 第二步：先放「只有第一位帶」
+  if(first)html+='<div class="dg-pop-opt" onclick="event.stopPropagation();dgConfirmLearn(\''+aid+'\','+si+',\''+learnType+'\',\''+escHtml(first)+'\')" style="background:#e8f4ff;color:#1a5fa0;">'
+    +'<span class="dg-pop-opt-label">✓ 只有 '+escHtml(first)+' 一位帶（完成）</span></div>';
   if(mentors.length===0){
     html+='<div style="font-size:11px;color:#a32d2d;padding:6px 4px;">當日該時段尚無其他已派班助理可當指導老師</div>';
   }else{
     mentors.forEach(function(mentor){
-      html+='<div class="dg-pop-opt" onclick="event.stopPropagation();dgConfirmLearn(\''+aid+'\','+si+',\''+learnType+'\',\''+escHtml(mentor.nick)+'\')">'
+      html+='<div class="dg-pop-opt" onclick="event.stopPropagation();'+(first?'dgConfirmLearn(\''+aid+'\','+si+',\''+learnType+'\',\''+escHtml(first+'+'+mentor.nick)+'\')':'dgLearnFirst(\''+aid+'\','+si+',\''+learnType+'\',\''+escHtml(mentor.nick)+'\')')+'">'
         +'<span class="dg-pop-opt-label" style="display:flex;align-items:center;gap:4px;">'
         +'<span style="display:inline-block;width:14px;height:14px;border-radius:50%;background:'+mentor.color+';color:#fff;font-size:9px;font-weight:700;text-align:center;line-height:14px;">'+escHtml(mentor.ab)+'</span>'
         +escHtml(mentor.nick)
@@ -5349,6 +5357,11 @@ function _dgRenderMentorPicker(aid,si,m,learnType){
     +'</div>'
     +'</div>';
   return html;
+}
+// 選完第一位老師：進第二步（可再選一位共帶，或只有一位）
+function dgLearnFirst(aid,si,learnType,mentorNick){
+  dayGridPopState={aid:aid,si:si,learnPick:learnType,learnFirst:mentorNick};
+  renderDayGrid();
 }
 function dgConfirmLearn(aid,si,learnType,mentorNick){
   var d=selDay,m=getM();
@@ -5535,30 +5548,36 @@ function confirmDualSelect(d,m,si,uid,mode){
   else{renderAssignTop();renderMoGrid();updateStats();}
 }
 // 學習類型：第二步選指導老師
-function showMentorSelect(d,m,si,sel,mode,learnType){
-  var container=sel.parentElement;
+function showMentorSelect(d,m,si,sel,mode,learnType,first){
+  var container=sel.parentElement||sel;
   // 收集當日該時段已派班的助理（去重複，依 asts 順序）
   var mentorAids={};
   getAllSlotKeys(d,m,si).forEach(function(k){
     var aid=getAsgn(k);if(aid)mentorAids[aid]=true;
   });
-  var mentors=asts.filter(function(a){return mentorAids[a.id]&&isPersonActive(a);});
-  if(mentors.length===0){
+  var mentors=asts.filter(function(a){return mentorAids[a.id]&&isPersonActive(a)&&a.nick!==first;});
+  if(mentors.length===0&&!first){
     container.innerHTML='<span style="font-size:11px;color:#a32d2d;padding:0 4px;">當日該時段尚無已派班助理可當指導老師</span>'
       +'<button onclick="'+(mode==='w'?'renderWeekGrid()':'renderAssignTop();renderMoGrid();')+'" style="font-size:10px;padding:2px 6px;margin-left:4px;border:1px solid #bbb;background:#fff;border-radius:3px;cursor:pointer;">關閉</button>';
     return;
   }
   var html='<span onclick="event.stopPropagation();" style="display:inline-flex;align-items:center;gap:2px;font-size:11px;">'
-    +'<span style="color:#666;">'+learnType+' 帶教：</span>'
-    +'<select onchange="confirmMentorSelect('+d+','+m+','+si+',this.value,\''+mode+'\',\''+learnType+'\')" style="font-size:11px;padding:2px 4px;">'
-    +'<option value="">選擇指導老師</option>';
+    +'<span style="color:#666;">'+learnType+(first?' 帶教：'+escHtml(first)+'＋':' 帶教：')+'</span>'
+    +'<select onchange="'+(first?'confirmMentorSelect('+d+','+m+','+si+',this.value,\''+mode+'\',\''+learnType+'\')':'mentorFirstPicked(this,'+d+','+m+','+si+',\''+mode+'\',\''+learnType+'\')')+'" style="font-size:11px;padding:2px 4px;" title="兩位老師帶同一位新人＝共帶，教帶紅利各算 0.5 診">'
+    +(first?'<option value="">第二位老師？</option><option value="'+escHtml(first)+'">只有 '+escHtml(first)+' 一位</option>':'<option value="">選擇指導老師</option>');
   mentors.forEach(function(a){
-    html+='<option value="'+a.nick+'">'+a.nick+'</option>';
+    html+='<option value="'+escHtml(first?first+'+'+a.nick:a.nick)+'">'+escHtml(first?a.nick+'（共帶，各 0.5）':a.nick)+'</option>';
   });
   html+='</select>'
     +'<button onclick="'+(mode==='w'?'renderWeekGrid()':'renderAssignTop();renderMoGrid();')+'" style="font-size:10px;padding:2px 4px;border:1px solid #bbb;background:#fff;border-radius:3px;cursor:pointer;">✕</button>'
     +'</span>';
   container.innerHTML=html;
+}
+// 週表：選完第一位老師 → 換成第二個下拉（可再選一位共帶，或只有一位）
+function mentorFirstPicked(sel,d,m,si,mode,learnType){
+  if(!sel.value)return;
+  var holder=sel.parentElement&&sel.parentElement.parentElement;
+  showMentorSelect(d,m,si,sel.parentElement,mode,learnType,sel.value);
 }
 function confirmMentorSelect(d,m,si,mentorNick,mode,learnType){
   if(!mentorNick)return;
