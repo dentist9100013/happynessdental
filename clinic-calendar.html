@@ -1771,16 +1771,16 @@ const HOLIDAYS = {
   "2027-02-08": "春節初三",
   "2027-02-09": "春節初四",
   "2027-02-10": "春節初五",
-  "2027-02-26": "和平紀念彈性",
   "2027-02-28": "和平紀念日",
-  "2027-04-02": "兒童節",
+  "2027-03-01": "和平紀念日補假",
   "2027-04-05": "清明節",
+  "2027-04-06": "兒童節補假",
   "2027-04-30": "勞動節彈性",
   "2027-05-01": "勞動節",
   "2027-06-09": "端午節",
   "2027-09-15": "中秋節",
-  "2027-10-08": "國慶彈性",
-  "2027-10-10": "國慶日"
+  "2027-10-10": "國慶日",
+  "2027-10-11": "國慶日補假"
 };
 
 // 時段定義
@@ -2279,6 +2279,7 @@ function getHolidayPaperArt(dateStr, holidayName) {
     "02-20": { type: "lunar", icon: "春", label: "春節紙雕" },
     "02-27": { type: "peace", icon: "和", label: "和平紀念日紙雕" },
     "02-28": { type: "peace", icon: "和", label: "和平紀念日紙雕" },
+    "03-01": { type: "peace", icon: "和", label: "和平紀念日紙雕" },
     "04-02": { type: "tomb", icon: "清", label: "清明紙雕" },
     "04-03": { type: "tomb", icon: "清", label: "清明紙雕" },
     "04-04": { type: "children", icon: "童", label: "兒童節紙雕" },
@@ -2292,7 +2293,8 @@ function getHolidayPaperArt(dateStr, holidayName) {
     "09-25": { type: "moon", icon: "月", label: "中秋紙雕" },
     "10-08": { type: "national", icon: "旗", label: "國慶紙雕" },
     "10-09": { type: "national", icon: "旗", label: "國慶紙雕" },
-    "10-10": { type: "national", icon: "旗", label: "國慶紙雕" }
+    "10-10": { type: "national", icon: "旗", label: "國慶紙雕" },
+    "10-11": { type: "national", icon: "旗", label: "國慶紙雕" }
   };
   return map[md] || { type: "default", icon: "節", label: `${holidayName || "節日"}紙雕` };
 }
